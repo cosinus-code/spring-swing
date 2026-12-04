@@ -84,6 +84,11 @@ public class GnomeIconNameProvider implements IconNameProvider {
         iconNamesMap.put(ICON_LINK_ACTION, "edit-link");
 
         iconNamesMap.put(ICON_REFRESH, "reload");
+        iconNamesMap.put(ICON_CLOSE, "window-close");
+        iconNamesMap.put(ICON_START, "media-playback-start");
+        iconNamesMap.put(ICON_PAUSE, "media-playback-pause");
+        iconNamesMap.put(ICON_RESUME, "media-playback-start");
+        iconNamesMap.put(ICON_STOP, "media-playback-stop");
     }
 
     @Override

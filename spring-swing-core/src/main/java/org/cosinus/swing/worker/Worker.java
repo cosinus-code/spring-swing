@@ -18,7 +18,6 @@
 package org.cosinus.swing.worker;
 
 import lombok.Getter;
-import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.cosinus.swing.action.execute.ActionExecutors;
 import org.cosinus.swing.action.execute.ActionModel;
@@ -69,13 +68,13 @@ public abstract class Worker<M extends WorkerModel<T>, T, P extends ProgressMode
 
     protected final M workerModel;
 
+    @Getter
     protected final P progressModel;
 
     protected Exception error;
 
-    @Setter
     @Getter
-    protected boolean paused;
+    protected volatile boolean paused;
 
     @Getter
     protected boolean aborted;
@@ -215,18 +214,38 @@ public abstract class Worker<M extends WorkerModel<T>, T, P extends ProgressMode
         }
         if (isPaused()) {
             synchronized (this) {
-                try {
-                    wait();
-                } catch (InterruptedException e) {
-                    currentThread().interrupt();
+                while (isPaused() && !isCancelled()) {
+                    try {
+                        wait();
+                    } catch (InterruptedException e) {
+                        currentThread().interrupt();
+                        break;
+                    }
                 }
+            }
+            if (isCancelled()) {
+                throw new AbortActionException("Worker aborted by user");
             }
         }
         delayWorker();
     }
 
+    /**
+     * Pause or resume the worker.
+     * <p>
+     * A paused worker waits at its next status check until it is resumed or cancelled.
+     *
+     * @param paused true to pause the worker, false to resume it
+     */
+    public synchronized void setPaused(boolean paused) {
+        this.paused = paused;
+        if (!paused) {
+            notifyAll();
+        }
+    }
+
     protected void delayWorker() {
-        ofNullable(workerProperties.getDelay())
+        ofNullable(getDelay())
             .filter(delay -> delay > 0)
             .ifPresent(delay -> {
                 try {
@@ -237,6 +256,10 @@ public abstract class Worker<M extends WorkerModel<T>, T, P extends ProgressMode
             });
     }
 
+    protected Integer getDelay() {
+        return workerProperties.getDelay();
+    }
+
     public boolean isSuccessful() {
         return error == null && !isCancelled() && !isAborted();
     }
@@ -244,7 +267,11 @@ public abstract class Worker<M extends WorkerModel<T>, T, P extends ProgressMode
     @Override
     public boolean cancel() {
         logWorkerStatus("cancelled");
-        return super.cancel();
+        boolean cancelled = super.cancel();
+        synchronized (this) {
+            notifyAll();
+        }
+        return cancelled;
     }
 
     protected void logWorkerStatus(String status) {

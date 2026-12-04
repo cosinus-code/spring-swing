@@ -37,6 +37,12 @@ public class SimpleButton extends Label implements MouseListener {
 
     protected String text;
 
+    public SimpleButton(String iconName) {
+        super();
+        this.iconName = iconName;
+        initComponent();
+    }
+
     public SimpleButton(String iconName, String text) {
         super(text);
         this.text = text;

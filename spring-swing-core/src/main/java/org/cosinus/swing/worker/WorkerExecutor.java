@@ -20,6 +20,7 @@ package org.cosinus.swing.worker;
 import org.cosinus.swing.action.execute.ActionExecutor;
 import org.cosinus.swing.action.execute.ActionModel;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -58,6 +59,15 @@ public abstract class WorkerExecutor<A extends ActionModel, W extends Worker<?, 
     @Override
     public void remove(String workerId) {
         workersMap.remove(workerId);
+    }
+
+    /**
+     * Get the workers of this executor which were started and not finished yet.
+     *
+     * @return a snapshot of the workers
+     */
+    public List<W> getWorkers() {
+        return List.copyOf(workersMap.values());
     }
 
     public boolean isWorkerRunning(String workerId) {

@@ -17,12 +17,14 @@
 
 package org.cosinus.swing.action.execute;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static java.util.Collections.unmodifiableCollection;
 import static java.util.Optional.ofNullable;
 
 /**
@@ -49,6 +51,15 @@ public class ActionExecutors {
     public <A extends ActionModel>
     Optional<ActionExecutor<? extends ActionModel>> getActionExecutor(A actionModel) {
         return ofNullable(executorsMap.get(actionModel.getActionId()));
+    }
+
+    /**
+     * Get all the action executors.
+     *
+     * @return the action executors
+     */
+    public Collection<ActionExecutor<? extends ActionModel>> getActionExecutors() {
+        return unmodifiableCollection(executorsMap.values());
     }
 
     /**

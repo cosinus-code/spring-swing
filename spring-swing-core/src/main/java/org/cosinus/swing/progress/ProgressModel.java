@@ -20,6 +20,8 @@ package org.cosinus.swing.progress;
 import lombok.Getter;
 import lombok.Setter;
 
+import static java.lang.Math.max;
+
 /**
  * Progress model
  */
@@ -84,5 +86,58 @@ public class ProgressModel {
 
     public void finishProgress() {
         progressPercent = 100;
+    }
+
+    /**
+     * Check if the progress is indeterminate:
+     * nothing was done yet (e.g. the progress is being prepared) or the total progress size is unknown.
+     *
+     * @return true if the progress is indeterminate
+     */
+    public boolean isIndeterminate() {
+        return getProgressDone() <= 0 || getProgressTotalSize() <= 0;
+    }
+
+    /**
+     * Combine this progress with another one, running in parallel, into a new progress:
+     * the progress done, the total progress size and the speed are summed,
+     * the progress percent and the remaining time are computed from the sums.
+     * <p>
+     * A new {@link ProgressModel} is neutral for combining,
+     * so progresses can be reduced with {@code reduce(new ProgressModel(), ProgressModel::combine)}.
+     *
+     * @param other the other progress
+     * @return the new combined progress
+     */
+    public ProgressModel combine(ProgressModel other) {
+        ProgressModel combined = new ProgressModel();
+        combined.progressDone = positive(progressDone) + positive(other.getProgressDone());
+        combined.progressTotalSize = positive(progressTotalSize) + positive(other.getProgressTotalSize());
+        combined.speed = positive(speed) + positive(other.getSpeed());
+        combined.progressPercent = combined.progressTotalSize > 0 ?
+            (int) Math.min(100, combined.progressDone * 100 / combined.progressTotalSize) :
+            0;
+        combined.remainingTime = combined.speed > 0 ?
+            max(0, combined.progressTotalSize - combined.progressDone) / combined.speed :
+            0;
+        return combined;
+    }
+
+    private long positive(long value) {
+        return max(0, value);
+    }
+
+    /**
+     * Get a copy of this progress, counted as fully done:
+     * the progress done is the total progress size, with no more speed and remaining time.
+     *
+     * @return the finished copy of this progress
+     */
+    public ProgressModel finished() {
+        ProgressModel finished = new ProgressModel();
+        finished.progressTotalSize = max(0, getProgressTotalSize());
+        finished.progressDone = finished.progressTotalSize;
+        finished.progressPercent = 100;
+        return finished;
     }
 }
