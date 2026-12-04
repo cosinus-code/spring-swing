@@ -113,7 +113,7 @@ public class ProgressModel {
         ProgressModel combined = new ProgressModel();
         combined.progressDone = positive(progressDone) + positive(other.getProgressDone());
         combined.progressTotalSize = positive(progressTotalSize) + positive(other.getProgressTotalSize());
-        combined.speed = positive(speed) + positive(other.getSpeed());
+        combined.speed = positive(getSpeed()) + positive(other.getSpeed());
         combined.progressPercent = combined.progressTotalSize > 0 ?
             (int) Math.min(100, combined.progressDone * 100 / combined.progressTotalSize) :
             0;

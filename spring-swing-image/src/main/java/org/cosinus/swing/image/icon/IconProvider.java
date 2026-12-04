@@ -72,6 +72,7 @@ public interface IconProvider {
     String ICON_PAUSE = "pause";
     String ICON_START = "start";
     String ICON_RESUME = "resume";
+    String ICON_EJECT = "eject";
 
     String ICON_FILE_SERVER = "file-server";
     String ICON_COMPUTER = "computer";

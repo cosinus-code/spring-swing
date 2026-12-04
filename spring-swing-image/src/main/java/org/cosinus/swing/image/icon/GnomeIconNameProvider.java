@@ -89,6 +89,7 @@ public class GnomeIconNameProvider implements IconNameProvider {
         iconNamesMap.put(ICON_PAUSE, "media-playback-pause");
         iconNamesMap.put(ICON_RESUME, "media-playback-start");
         iconNamesMap.put(ICON_STOP, "media-playback-stop");
+        iconNamesMap.put(ICON_EJECT, "media-eject");
     }
 
     @Override

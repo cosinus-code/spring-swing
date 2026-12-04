@@ -31,6 +31,7 @@ import org.cosinus.swing.translate.Translator;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
@@ -272,6 +273,29 @@ public abstract class Worker<M extends WorkerModel<T>, T, P extends ProgressMode
             notifyAll();
         }
         return cancelled;
+    }
+
+    /**
+     * Two workers are equal if they are of the same class and have the same id,
+     * which is the execution id of their action, the key of the workers in a {@link WorkerExecutor}.
+     *
+     * @param other the other object
+     * @return true if the other object is a worker of the same class with the same id
+     */
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (other == null || getClass() != other.getClass()) {
+            return false;
+        }
+        return Objects.equals(id, ((Worker<?, ?, ?>) other).id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(id);
     }
 
     protected void logWorkerStatus(String status) {

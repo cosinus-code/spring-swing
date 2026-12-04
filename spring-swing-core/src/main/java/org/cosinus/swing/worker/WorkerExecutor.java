@@ -20,9 +20,11 @@ package org.cosinus.swing.worker;
 import org.cosinus.swing.action.execute.ActionExecutor;
 import org.cosinus.swing.action.execute.ActionModel;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+
+import static java.util.Collections.synchronizedMap;
 
 import static java.util.Optional.ofNullable;
 
@@ -32,7 +34,10 @@ import static java.util.Optional.ofNullable;
 public abstract class WorkerExecutor<A extends ActionModel, W extends Worker<?, ?, ?>>
     implements ActionExecutor<A> {
 
-    private final Map<String, W> workersMap = new ConcurrentHashMap<>();
+    /**
+     * The running workers by id, in the order they were started
+     */
+    private final Map<String, W> workersMap = synchronizedMap(new LinkedHashMap<>());
 
     @Override
     public void execute(A actionModel) {
@@ -64,10 +69,12 @@ public abstract class WorkerExecutor<A extends ActionModel, W extends Worker<?, 
     /**
      * Get the workers of this executor which were started and not finished yet.
      *
-     * @return a snapshot of the workers
+     * @return a snapshot of the workers, in the order they were started
      */
     public List<W> getWorkers() {
-        return List.copyOf(workersMap.values());
+        synchronized (workersMap) {
+            return List.copyOf(workersMap.values());
+        }
     }
 
     public boolean isWorkerRunning(String workerId) {
