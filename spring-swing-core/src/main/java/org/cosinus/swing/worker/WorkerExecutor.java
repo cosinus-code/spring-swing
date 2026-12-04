@@ -67,6 +67,19 @@ public abstract class WorkerExecutor<A extends ActionModel, W extends Worker<?, 
     }
 
     /**
+     * Remove a finished worker, only if it is still the one registered for its id.
+     * <p>
+     * A worker started with the id of a running worker cancels and replaces it:
+     * when the replaced worker finishes, it must not remove the worker which replaced it.
+     * The workers are compared by identity, since workers with the same id are equal.
+     *
+     * @param worker the worker to remove
+     */
+    public void remove(Worker<?, ?, ?> worker) {
+        workersMap.computeIfPresent(worker.getId(), (id, registered) -> registered == worker ? null : registered);
+    }
+
+    /**
      * Get the workers of this executor which were started and not finished yet.
      *
      * @return a snapshot of the workers, in the order they were started

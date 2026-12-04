@@ -16,6 +16,7 @@
 
 package org.cosinus.swing.worker;
 
+import org.cosinus.swing.action.execute.ActionExecutors;
 import org.cosinus.swing.action.execute.ActionModel;
 import org.cosinus.swing.progress.ProgressModel;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,6 +42,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * which is kept when workers are removed.
  * <p>
  * The test workers are not executed: starting them only adds them to the executor.
+ * A worker started with the id of a running worker replaces it,
+ * and the replaced worker must not remove its replacement when it finishes.
  * Many workers are started, so that a hash order would not match the start order by chance.
  */
 @Timeout(10)
@@ -138,6 +142,68 @@ class WorkerExecutorOrderTest {
         assertThat(executor.getWorkers()).hasSize(2000);
     }
 
+    @Test
+    void workerStartedWithTheIdOfARunningWorkerReplacesIt() {
+        TestWorker first = startWorker("id");
+        TestWorker second = startWorker("id");
+
+        assertThat(first.isCancelled()).isTrue();
+        assertThat(executor.getWorkers()).singleElement().isSameAs(second);
+    }
+
+    @Test
+    void replacedWorkerDoesNotRemoveTheWorkerWhichReplacedIt() {
+        TestWorker first = startWorker("id");
+        TestWorker second = startWorker("id");
+
+        executor.remove(first);
+
+        assertThat(executor.getWorkers()).singleElement().isSameAs(second);
+        assertThat(executor.isWorkerRunning("id")).isTrue();
+    }
+
+    @Test
+    void workerIsRemovedByItself() {
+        TestWorker other = startWorker();
+        TestWorker worker = startWorker();
+
+        executor.remove(worker);
+
+        assertThat(executor.getWorkers()).containsExactly(other);
+    }
+
+    @Test
+    void removingAnUnknownWorkerKeepsTheWorkers() {
+        List<TestWorker> started = startWorkers(2);
+
+        executor.remove(new TestWorker(new TestActionModel()));
+
+        assertThat(executor.getWorkers()).containsExactlyElementsOf(started);
+    }
+
+    @Test
+    void finishedReplacedWorkerDoesNotRemoveTheWorkerWhichReplacedIt() {
+        TestWorker first = startWorker("id");
+        TestWorker second = startWorker("id");
+        first.actionExecutors = new ActionExecutors(Set.of(executor));
+
+        first.done();
+
+        assertThat(executor.getWorkers()).singleElement().isSameAs(second);
+    }
+
+    @Test
+    void finishedWorkerRemovesItself() {
+        TestWorker other = startWorker();
+        TestWorker worker = startWorker();
+        worker.cancel();
+        worker.actionExecutors = new ActionExecutors(Set.of(executor));
+
+        worker.done();
+
+        assertThat(executor.getWorkers()).containsExactly(other);
+    }
+
     private List<TestWorker> startWorkers(int count) {
         return IntStream.range(0, count)
             .mapToObj(index -> startWorker())
@@ -145,7 +211,15 @@ class WorkerExecutorOrderTest {
     }
 
     private TestWorker startWorker() {
-        executor.execute(new TestActionModel());
+        return startWorker(new TestActionModel());
+    }
+
+    private TestWorker startWorker(String id) {
+        return startWorker(new TestActionModel(id));
+    }
+
+    private TestWorker startWorker(TestActionModel actionModel) {
+        executor.execute(actionModel);
         return executor.lastWorker;
     }
 

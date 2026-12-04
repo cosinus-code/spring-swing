@@ -181,7 +181,13 @@ public abstract class Worker<M extends WorkerModel<T>, T, P extends ProgressMode
         fireWorkerListeners(workerListener -> workerListener.workerFinished(workerModel));
         fireProgressListeners(progressListener -> progressListener.progressFinished(progressModel));
         actionExecutors.getActionExecutor(actionModel)
-            .ifPresent(executor -> executor.remove(getId()));
+            .ifPresent(executor -> {
+                if (executor instanceof WorkerExecutor<?, ?> workerExecutor) {
+                    workerExecutor.remove(this);
+                } else {
+                    executor.remove(getId());
+                }
+            });
         logWorkerStatus("finished");
 
         long duration = System.currentTimeMillis() - startTime;
