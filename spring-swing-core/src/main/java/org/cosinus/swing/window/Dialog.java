@@ -32,6 +32,7 @@ import java.awt.event.ComponentListener;
 import java.awt.event.MouseEvent;
 import java.util.Optional;
 
+import static java.awt.Dialog.ModalityType.MODELESS;
 import static java.util.Optional.ofNullable;
 import static org.cosinus.swing.context.ApplicationContextInjector.injectContext;
 
@@ -51,6 +52,22 @@ public abstract class Dialog<T> extends JDialog implements Window, FormComponent
 
     @Getter
     private boolean cancelled;
+
+    public Dialog(java.awt.Window window, String title, boolean manageWindowSettings) {
+        super(window, title, MODELESS);
+        injectContext(this);
+        if (manageWindowSettings) {
+            windowSettings = createWindowSettings();
+        }
+    }
+
+    public Dialog(java.awt.Window window, String title, ModalityType modalityType, boolean manageWindowSettings) {
+        super(window, title, modalityType);
+        injectContext(this);
+        if (manageWindowSettings) {
+            windowSettings = createWindowSettings();
+        }
+    }
 
     public Dialog(Frame frame, String title, boolean modal, boolean manageWindowSettings) {
         super(frame, title, modal);
