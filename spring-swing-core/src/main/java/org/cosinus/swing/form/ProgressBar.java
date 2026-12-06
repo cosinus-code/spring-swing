@@ -24,6 +24,7 @@ import javax.swing.*;
 
 import java.awt.*;
 
+import static org.cosinus.swing.color.Colors.veilColor;
 import static org.cosinus.swing.context.ApplicationContextInjector.injectContext;
 
 /**
@@ -73,11 +74,7 @@ public class ProgressBar extends JProgressBar implements FormComponent {
         Color background = uiHandler.getControlColor();
         Graphics veilGraphics = graphics.create();
         try {
-            veilGraphics.setColor(new Color(
-                background.getRed(),
-                background.getGreen(),
-                background.getBlue(),
-                DISABLED_PROGRESS_VEIL_ALPHA));
+            veilGraphics.setColor(veilColor(background, DISABLED_PROGRESS_VEIL_ALPHA));
             veilGraphics.fillRect(0, 0, getWidth(), getHeight());
         } finally {
             veilGraphics.dispose();

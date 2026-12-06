@@ -107,12 +107,21 @@ public class NoBorderButton extends Button implements FormComponent, IconHolder 
         });
     }
 
+    /**
+     * Keep the basic button UI with an empty border whenever the UI is updated,
+     * including when the look-and-feel is changed: {@link SwingUtilities#updateComponentTreeUI(Component)}
+     * calls this method after {@link #updateForm()}, and the default implementation would replace
+     * the basic button UI with the button UI of the new look-and-feel, which paints its own border.
+     */
+    @Override
+    public void updateUI() {
+        setUI(new BasicButtonUI());
+        setBorder(emptyBorder(2, 5, 2, 5));
+    }
+
     @Override
     public void updateForm() {
         initialBackground = getBackground();
-
-        setUI(new BasicButtonUI());
-        setBorder(emptyBorder(2, 5, 2, 5));
         setCursor(uiHandler.getHandCursor());
     }
 

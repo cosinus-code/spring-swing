@@ -82,7 +82,7 @@ public final class Colors {
     /**
      * Create a lighter nuance of a source color.
      *
-     * @param color the source color
+     * @param color  the source color
      * @param amount the amount of adjustment
      * @return the created lighter color
      */
@@ -106,7 +106,7 @@ public final class Colors {
     /**
      * Create a darker nuance of a source color.
      *
-     * @param color the source color
+     * @param color  the source color
      * @param amount the amount of adjustment
      * @return the created darker color
      */
@@ -165,6 +165,12 @@ public final class Colors {
 
     public static Color lightGrayedColor(Color color, float grayFactor) {
         return blendColor(color, lightGray, grayFactor * tintAlphaOfColor(color));
+    }
+
+    public static Color veilColor(Color color, int veilAlpha) {
+        return color != null ?
+            new Color(color.getRed(), color.getGreen(), color.getBlue(), veilAlpha) :
+            color;
     }
 
     private Colors() {
