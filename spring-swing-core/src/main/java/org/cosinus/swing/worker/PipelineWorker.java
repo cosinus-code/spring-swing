@@ -83,9 +83,9 @@ public abstract class PipelineWorker<M extends WorkerModel<T>, T, P extends Prog
         @Override
         public void accept(T item) {
             checkWorkerStatus();
+            publish(item);
             ofNullable(streamConsumer)
                 .ifPresent(consumer -> consumer.accept(item));
-            publish(item);
         }
 
         @Override

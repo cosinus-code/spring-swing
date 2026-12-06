@@ -38,6 +38,7 @@ import org.cosinus.swing.file.windows.WindowsFileAssociations;
 import org.cosinus.swing.file.windows.WindowsFileSystem;
 import org.cosinus.swing.translate.Translator;
 import org.cosinus.swing.window.registry.Registry;
+import org.cosinus.swing.resource.FilesystemResourceResolver;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -48,8 +49,12 @@ public class SpringSwingFileAutoConfiguration {
     @Bean
     public FileHandler fileHandler(final MimeTypeResolver mimeTypeResolver,
                                    final FileSystem fileSystem,
-                                   final ProcessExecutor processExecutor) {
-        return new FileHandler(mimeTypeResolver, fileSystem, processExecutor);
+                                   final ProcessExecutor processExecutor,
+                                   final FilesystemResourceResolver filesystemResourceResolver) {
+        return new FileHandler(mimeTypeResolver,
+            fileSystem,
+            processExecutor,
+            filesystemResourceResolver);
     }
 
     @Bean

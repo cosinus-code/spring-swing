@@ -17,15 +17,21 @@
 
 package org.cosinus.swing.action.execute;
 
+import org.cosinus.swing.progress.ProgressModel;
+import org.cosinus.swing.worker.Worker;
+import org.cosinus.swing.worker.WorkerExecutor;
+
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static java.util.Collections.unmodifiableCollection;
 import static java.util.Optional.ofNullable;
+import static java.util.function.Predicate.not;
 
 /**
  * Handler for action executors
@@ -38,14 +44,14 @@ public class ActionExecutors {
         this.executorsMap = executors
             .stream()
             .collect(Collectors.toMap(ActionExecutor::getHandledAction,
-                                      Function.identity()));
+                Function.identity()));
     }
 
     /**
      * Get the action executor corresponding to an action model class.
      *
      * @param actionModel the action model to search for
-     * @param <A> the type of action model
+     * @param <A>         the type of action model
      * @return the found action executor, or {@link Optional#empty}
      */
     public <A extends ActionModel>
@@ -66,10 +72,23 @@ public class ActionExecutors {
      * Execute an action.
      *
      * @param actionModel the action model to execute
-     * @param <A> the type of the action model
+     * @param <A>         the type of the action model
      */
     public <A extends ActionModel> void execute(A actionModel) {
         getActionExecutor(actionModel)
             .ifPresent(executor -> ((ActionExecutor<A>) executor).execute(actionModel));
+    }
+
+    public Optional<Integer> findActionProgress(ActionExecutors actionExecutors, Predicate<ProgressModel> condition) {
+        return actionExecutors.getActionExecutors()
+            .stream()
+            .filter(WorkerExecutor.class::isInstance)
+            .map(executor -> (WorkerExecutor<?, ?>) executor)
+            .<Worker<?, ?, ?>>flatMap(executor -> executor.getWorkers().stream())
+            .filter(not(Worker::isDone))
+            .map(Worker::getProgressModel)
+            .filter(condition)
+            .findFirst()
+            .map(ProgressModel::getProgressPercent);
     }
 }

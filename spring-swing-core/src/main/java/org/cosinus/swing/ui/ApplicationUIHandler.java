@@ -284,6 +284,15 @@ public class ApplicationUIHandler {
     }
 
     /**
+     * Check if the current look-and-feel is Nimbus.
+     *
+     * @return true if the current look-and-feel is Nimbus
+     */
+    public boolean isLookAndFeelNimbus() {
+        return getLookAndFeel().startsWith("Nimbus");
+    }
+
+    /**
      * Check if the current look-and-feel is Windows.
      *
      * @return true if the current look-and-feel is Windows

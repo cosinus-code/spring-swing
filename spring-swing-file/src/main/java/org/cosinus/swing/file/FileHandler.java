@@ -24,6 +24,10 @@ import org.cosinus.swing.file.api.FilePermissions;
 import org.cosinus.swing.file.api.FileSystem;
 import org.cosinus.swing.file.api.FileSystemRoot;
 import org.cosinus.swing.file.mimetype.MimeTypeResolver;
+import org.cosinus.swing.resource.FilesystemResourceResolver;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 
 import java.awt.*;
 import java.io.File;
@@ -31,12 +35,23 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.Files.createDirectories;
 import static java.nio.file.Files.createSymbolicLink;
+import static java.nio.file.Files.deleteIfExists;
+import static java.nio.file.Files.move;
+import static java.nio.file.Files.readString;
+import static java.nio.file.Files.writeString;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.util.Optional.ofNullable;
 
 /**
@@ -46,6 +61,16 @@ import static java.util.Optional.ofNullable;
 public class FileHandler {
 
     public static final String PROTOCOL_MARK = "://";
+
+    public static final String FULL_SIZES_CACHE_NAME = "spring.swing.file.full.sizes";
+
+    private static final String FULL_SIZES_CACHE_KEY = "#filePath.toAbsolutePath().toString()";
+
+    public static final String FULL_SIZE_FOLDER = "size";
+
+    public static final String HAS_ALGORITHM = "SHA-256";
+
+    private static final int FULL_SIZE_PATH_HASH_LENGTH = 16;
 
     private final MimeTypeResolver mimeTypeResolver;
 
@@ -57,12 +82,30 @@ public class FileHandler {
 
     private final Desktop desktop;
 
+    private final FilesystemResourceResolver filesystemResourceResolver;
+
+    /**
+     * Create a file handler without an application home folder, so without full size files.
+     */
     public FileHandler(final MimeTypeResolver mimeTypeResolver,
                        final FileSystem fileSystem,
                        final ProcessExecutor processExecutor) {
+        this(mimeTypeResolver, fileSystem, processExecutor, null);
+    }
+
+    /**
+     * Create a file handler.
+     *
+     * @param filesystemResourceResolver the resolver of the application home folder, for the full size files
+     */
+    public FileHandler(final MimeTypeResolver mimeTypeResolver,
+                       final FileSystem fileSystem,
+                       final ProcessExecutor processExecutor,
+                       final FilesystemResourceResolver filesystemResourceResolver) {
         this.mimeTypeResolver = mimeTypeResolver;
         this.fileSystem = fileSystem;
         this.processExecutor = processExecutor;
+        this.filesystemResourceResolver = filesystemResourceResolver;
         this.desktop = initDesktop();
     }
 
@@ -88,6 +131,17 @@ public class FileHandler {
             return Files.list(path);
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
+        }
+    }
+
+    private List<Path> listRegularFiles(final Path folder) {
+        try (Stream<Path> files = Files.list(folder)) {
+            return files
+                .filter(Files::isRegularFile)
+                .toList();
+        } catch (IOException ex) {
+            log.warn("Failed to list the files from folder: {}", folder, ex);
+            return List.of();
         }
     }
 
@@ -235,5 +289,231 @@ public class FileHandler {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * Get the file to save the full size of a file in:
+     * "[application.home]/size/[file-name]-[path-hash]", where the path hash makes the full size file name unique.
+     *
+     * @param filePath the path of the file
+     * @return the full size file, or {@link Optional#empty()} if there is no application home folder or no path
+     */
+    public Optional<Path> getFullSizeFile(final Path filePath) {
+        return ofNullable(filesystemResourceResolver)
+            .flatMap(resolver -> ofNullable(filePath)
+                .map(this::getFullSizeFileName)
+                .flatMap(fileName -> resolver.getFilePath(Paths.get(FULL_SIZE_FOLDER, fileName))));
+    }
+
+    private String getFullSizeFileName(final Path filePath) {
+        String fileName = ofNullable(filePath.getFileName())
+            .map(Path::toString)
+            .orElse("");
+        return fileName + "-" + hash(filePath);
+    }
+
+    private String hash(final Path filePath) {
+        try {
+            byte[] hash = MessageDigest
+                .getInstance(HAS_ALGORITHM)
+                .digest(filePath.toAbsolutePath().toString().getBytes(UTF_8));
+            return HexFormat.of()
+                .formatHex(hash)
+                .substring(0, FULL_SIZE_PATH_HASH_LENGTH);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * Save the full size of a file (e.g. the size the file will have when its copy is complete)
+     * as text in its full size file (see {@link #getFullSizeFile(Path)}).
+     * <p>
+     * The first line of the full size file is the full size, and the second line is the absolute path of the file,
+     * used to find the full size files of the files inside a folder (see {@link #moveFullSize(Path, Path)}).
+     * <p>
+     * If a cache configuration is defined in the application, the saved full size is also cached
+     * by the file path, so that it is returned by {@link #getFullSize(Path)}.
+     *
+     * @param filePath the path of the file
+     * @param fullSize the full size to save
+     * @return the saved full size
+     */
+    @CachePut(value = FULL_SIZES_CACHE_NAME, key = FULL_SIZES_CACHE_KEY)
+    public Long setFullSize(final Path filePath, final long fullSize) {
+        return getFullSizeFile(filePath)
+            .map(fullSizeFile -> {
+                try {
+                    writeFullSizeFile(fullSizeFile, filePath, fullSize);
+                    return fullSize;
+                } catch (IOException ex) {
+                    log.warn("Failed to save the full size to file: {}", fullSizeFile, ex);
+                    return null;
+                }
+            })
+            .orElse(null);
+    }
+
+    /**
+     * Read the full size of a file saved by {@link #setFullSize(Path, long)} in its full size file.
+     * <p>
+     * If a cache configuration is defined in the application, the full size is cached by the file path,
+     * to avoid reading the full size file each time.
+     *
+     * @param filePath the path of the file
+     * @return the saved full size
+     * or has no valid size
+     */
+    @Cacheable(value = FULL_SIZES_CACHE_NAME, key = FULL_SIZES_CACHE_KEY)
+    public Long getFullSize(final Path filePath) {
+        return getFullSizeFile(filePath)
+            .filter(Files::isRegularFile)
+            .map(fullSizeFile -> {
+                try {
+                    return Long.parseLong(readString(fullSizeFile, UTF_8)
+                        .lines()
+                        .findFirst()
+                        .orElse("")
+                        .trim());
+                } catch (IOException | NumberFormatException ex) {
+                    log.warn("Failed to read the full size from file: {}", fullSizeFile, ex);
+                    return null;
+                }
+            })
+            .orElse(null);
+    }
+
+    /**
+     * Delete the full size file of a file (see {@link #getFullSizeFile(Path)}),
+     * and remove its full size from the cache, if a cache configuration is defined in the application.
+     *
+     * @param filePath the path of the file
+     */
+    @CacheEvict(value = FULL_SIZES_CACHE_NAME, key = FULL_SIZES_CACHE_KEY)
+    public void deleteFullSize(final Path filePath) {
+        try {
+            getFullSizeFile(filePath)
+                .ifPresent(this::deleteFile);
+        } catch (UncheckedIOException ex) {
+            log.warn("Failed to delete the full size file for: {}", filePath, ex);
+        }
+    }
+
+    /**
+     * Move the full size file of a file to the full size file of its new path (e.g. when the file is renamed),
+     * together with the full size files of all the files inside it, if the file is a folder,
+     * and clear the full sizes cache, if a cache configuration is defined in the application.
+     * <p>
+     * If the file has no full size file, the full size file of its new path is deleted, if any,
+     * since it doesn't correspond to the file at the new path.
+     * <p>
+     * The files inside a folder are found by the file paths saved in the full size files,
+     * so the full size files saved without a file path are not moved with the folder.
+     *
+     * @param filePath    the path of the file
+     * @param newFilePath the new path of the file
+     */
+    @CacheEvict(value = FULL_SIZES_CACHE_NAME, allEntries = true)
+    public void moveFullSize(final Path filePath, final Path newFilePath) {
+        if (filePath == null || newFilePath == null) {
+            return;
+        }
+        getFullSizeFile(filePath)
+            .ifPresent(fullSizeFile -> getFullSizeFile(newFilePath)
+                .ifPresent(newFullSizeFile -> {
+                    try {
+                        if (Files.isRegularFile(fullSizeFile)) {
+                            moveFullSizeFile(fullSizeFile, newFilePath, newFullSizeFile);
+                        } else {
+                            deleteIfExists(newFullSizeFile);
+                        }
+                    } catch (IOException ex) {
+                        log.warn("Failed to move the full size file {} to {}", fullSizeFile, newFullSizeFile, ex);
+                    }
+                }));
+        moveInnerFullSizes(filePath, newFilePath);
+    }
+
+    /**
+     * Move the full size files of the files inside a folder to the full size files of their new paths,
+     * relative to the new path of the folder.
+     *
+     * @param folderPath    the path of the folder
+     * @param newFolderPath the new path of the folder
+     */
+    private void moveInnerFullSizes(final Path folderPath, final Path newFolderPath) {
+        // compared as text paths, to not depend on the file system of the folder path
+        Path folder = Paths.get(folderPath.toAbsolutePath().toString());
+        Path newFolder = Paths.get(newFolderPath.toAbsolutePath().toString());
+        getFullSizeFolder()
+            .filter(Files::isDirectory)
+            .map(this::listRegularFiles)
+            .orElseGet(List::of)
+            .forEach(fullSizeFile -> readFullSizeFilePath(fullSizeFile)
+                .filter(path -> !path.equals(folder) && path.startsWith(folder))
+                .map(path -> newFolder.resolve(folder.relativize(path).toString()))
+                .ifPresent(newPath -> getFullSizeFile(newPath)
+                    .ifPresent(newFullSizeFile -> {
+                        try {
+                            moveFullSizeFile(fullSizeFile, newPath, newFullSizeFile);
+                        } catch (IOException ex) {
+                            log.warn("Failed to move the full size file {} to {}", fullSizeFile, newFullSizeFile, ex);
+                        }
+                    })));
+    }
+
+    private Optional<Path> getFullSizeFolder() {
+        return ofNullable(filesystemResourceResolver)
+            .flatMap(resolver -> resolver.getFilePath(Paths.get(FULL_SIZE_FOLDER)));
+    }
+
+    public boolean deleteFile(Path filePath) {
+        try {
+            return deleteIfExists(filePath);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to delete file: " + filePath, e);
+        }
+    }
+
+    /**
+     * Read the file path saved on the second line of a full size file.
+     *
+     * @param fullSizeFile the full size file
+     * @return the file path, or {@link Optional#empty()} if the full size file has no file path
+     */
+    private Optional<Path> readFullSizeFilePath(final Path fullSizeFile) {
+        try {
+            return readString(fullSizeFile, UTF_8)
+                .lines()
+                .skip(1)
+                .findFirst()
+                .map(String::trim)
+                .filter(path -> !path.isEmpty())
+                .map(Paths::get);
+        } catch (IOException | RuntimeException ex) {
+            log.warn("Failed to read the file path from the full size file: {}", fullSizeFile, ex);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Move a full size file to the full size file of a new file path, saving the new file path in it.
+     */
+    private void moveFullSizeFile(final Path fullSizeFile,
+                                  final Path newFilePath,
+                                  final Path newFullSizeFile) throws IOException {
+        move(fullSizeFile, newFullSizeFile, REPLACE_EXISTING);
+        String fullSize = readString(newFullSizeFile, UTF_8).lines()
+            .findFirst()
+            .orElse("")
+            .trim();
+        writeString(newFullSizeFile, fullSize + "\n" + newFilePath.toAbsolutePath(), UTF_8);
+    }
+
+    private void writeFullSizeFile(final Path fullSizeFile,
+                                   final Path filePath,
+                                   final long fullSize) throws IOException {
+        createDirectories(fullSizeFile.getParent());
+        writeString(fullSizeFile, fullSize + "\n" + filePath.toAbsolutePath(), UTF_8);
     }
 }
