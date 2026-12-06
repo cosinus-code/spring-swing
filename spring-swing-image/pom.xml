@@ -58,6 +58,12 @@
             <artifactId>batik-transcoder</artifactId>
             <version>${batik.version}</version>
         </dependency>
+        <!-- PNG reader and writer for batik: to embed images in generated SVGs and to render them -->
+        <dependency>
+            <groupId>org.apache.xmlgraphics</groupId>
+            <artifactId>batik-codec</artifactId>
+            <version>${batik.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-imaging</artifactId>
