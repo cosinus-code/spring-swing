@@ -36,6 +36,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.FileAttribute;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -45,13 +46,14 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.nio.file.Files.createDirectories;
 import static java.nio.file.Files.createSymbolicLink;
 import static java.nio.file.Files.deleteIfExists;
 import static java.nio.file.Files.move;
 import static java.nio.file.Files.readString;
 import static java.nio.file.Files.writeString;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+import static java.nio.file.attribute.PosixFilePermissions.asFileAttribute;
+import static java.nio.file.attribute.PosixFilePermissions.fromString;
 import static java.util.Optional.ofNullable;
 
 /**
@@ -515,5 +517,29 @@ public class FileHandler {
                                    final long fullSize) throws IOException {
         createDirectories(fullSizeFile.getParent());
         writeString(fullSizeFile, fullSize + "\n" + filePath.toAbsolutePath(), UTF_8);
+    }
+
+    public boolean exists(Path path) {
+        return Files.exists(path);
+    }
+
+    public Path createDirectories(Path dir, FileAttribute<?>... attrs) {
+        try {
+            return Files.createDirectories(dir, attrs);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to create directories: " + dir, e);
+        }
+    }
+
+    public Path createDirectory(Path dir, String permissions) {
+        return createDirectory(dir, asFileAttribute(fromString(permissions)));
+    }
+
+    public Path createDirectory(Path dir, FileAttribute<?>... attrs) {
+        try {
+            return Files.createDirectory(dir, attrs);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to create directory: " + dir, e);
+        }
     }
 }
