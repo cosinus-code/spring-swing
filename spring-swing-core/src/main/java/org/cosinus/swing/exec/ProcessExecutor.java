@@ -48,6 +48,10 @@ public interface ProcessExecutor {
      */
     void executeFile(File file);
 
+    default void executeFileWithCommand(boolean runInTerminal, String... command) {
+        execute(runInTerminal, false, command);
+    }
+
     /**
      * Execute a command with privileges and get the output.
      *

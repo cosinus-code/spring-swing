@@ -17,11 +17,14 @@
 
 package org.cosinus.swing.exec;
 
-import java.io.File;
-import java.util.Optional;
-
 import static java.util.Arrays.stream;
 import static java.util.stream.Collectors.joining;
+import static java.util.stream.Stream.concat;
+
+import java.io.File;
+import java.util.Arrays;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Implementation of {@link ProcessExecutor} for Mac
@@ -35,11 +38,18 @@ public class MacProcessExecutor implements ProcessExecutor {
     /**
      * Runs a shell command as administrator, asking the user for the password in the macOS dialog.
      */
-    private static final String APPLESCRIPT_WITH_PRIVILEGES = "do shell script %s with administrator privileges";
+    private static final String APPLESCRIPT_WITH_PRIVILEGES =
+        "do shell script %s with administrator privileges";
 
     @Override
     public void executeFile(File file) {
-        execute(false, file.getParentFile(), false, "open", "-a", file.getName());
+        execute(false, file.getParentFile(), false, "open", file.getName());
+    }
+
+    @Override
+    public void executeFileWithCommand(boolean runInTerminal, String... command) {
+        execute(false, new File(System.getProperty("user.home")), false,
+            concat(Stream.of("open", "-a"), Arrays.stream(command)).toArray(String[]::new));
     }
 
     /**
