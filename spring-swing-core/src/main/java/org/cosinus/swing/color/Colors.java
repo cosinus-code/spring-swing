@@ -140,11 +140,11 @@ public final class Colors {
     }
 
     public static Color blendColorWithTintAlpha(Color color, Color tintColor) {
-        return blendColor(color, tintColor, 1);
+        return blendColorWithTintAlpha(color, tintColor, 1);
     }
 
     public static Color blendColorWithBiTintAlpha(Color color, Color tintColor) {
-        return blendColor(color, tintColor, 2);
+        return blendColorWithTintAlpha(color, tintColor, 2);
     }
 
     public static Color blendColorWithTintAlpha(Color color, Color tintColor, float tintFactor) {
