@@ -17,18 +17,23 @@
 
 package org.cosinus.swing.convert;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.cosinus.swing.error.JsonConvertException;
 import org.cosinus.swing.resource.ResourceLocator;
 import org.cosinus.swing.resource.ResourceResolver;
 import org.cosinus.swing.resource.ResourceSource;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -54,7 +59,7 @@ public abstract class JsonFileConverter<T> {
 
     public static final String JSON_EXTENSION = ".json";
 
-    protected final ObjectMapper objectMapper;
+    protected volatile ObjectMapper objectMapper;
 
     protected final Class<T> modelClass;
 
@@ -69,6 +74,20 @@ public abstract class JsonFileConverter<T> {
             .stream()
             .collect(Collectors.toMap(ResourceResolver::getResourceSource,
                 Function.identity()));
+    }
+
+    /**
+     * Register subtypes of the model, to be used by this converter only.
+     * <p>
+     * The object mappers are immutable, so the one of this converter is replaced with a copy knowing the subtypes.
+     *
+     * @param subtypes the subtypes to register
+     */
+    protected synchronized void registerSubtypes(Class<?>... subtypes) {
+        objectMapper = objectMapper
+            .rebuild()
+            .registerSubtypes(subtypes)
+            .build();
     }
 
     /**
@@ -183,7 +202,7 @@ public abstract class JsonFileConverter<T> {
     protected T toModel(byte[] bytes) {
         try {
             return objectMapper.readValue(bytes, modelClass);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new JsonConvertException(format("The json file doesn't contain the expected model of type %s: %s",
                 modelClass,
                 new String(bytes)), e);
@@ -201,7 +220,7 @@ public abstract class JsonFileConverter<T> {
             return objectMapper.readValue(bytes, objectMapper
                 .getTypeFactory()
                 .constructParametricType(List.class, modelClass));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new JsonConvertException(format("The json file doesn't contain the expected list of models of type %s: %s",
                 modelClass,
                 new String(bytes)), e);
@@ -219,7 +238,7 @@ public abstract class JsonFileConverter<T> {
             return objectMapper.readValue(bytes, objectMapper
                 .getTypeFactory()
                 .constructParametricType(LinkedHashMap.class, String.class, modelClass));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new JsonConvertException(format("The json file doesn't contain the expected json map of models of type %s: %s",
                 modelClass,
                 new String(bytes)), e);
@@ -307,9 +326,8 @@ public abstract class JsonFileConverter<T> {
      *
      * @param output the output stream to write to
      * @param model  the model to write
-     * @throws IOException if an IO error occurs
      */
-    protected void writeValue(OutputStream output, Object model) throws IOException {
+    protected void writeValue(OutputStream output, Object model) {
         objectMapper
             .writerWithDefaultPrettyPrinter()
             .writeValue(output, model);

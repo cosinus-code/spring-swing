@@ -16,9 +16,8 @@
  */
 package org.cosinus.swing.boot.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.cosinus.swing.boot.condition.ConditionalOnLinux;
 import org.cosinus.swing.boot.condition.ConditionalOnMac;
 import org.cosinus.swing.boot.condition.ConditionalOnWindows;
@@ -44,6 +43,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Role;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 import org.springframework.core.io.support.ResourcePatternResolver;
@@ -51,9 +51,8 @@ import org.springframework.core.io.support.ResourcePatternResolver;
 import javax.swing.*;
 import java.util.Set;
 
-import static com.fasterxml.jackson.databind.DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE;
-import static com.fasterxml.jackson.databind.MapperFeature.REQUIRE_HANDLERS_FOR_JAVA8_TIMES;
-import static com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS;
+import static tools.jackson.databind.cfg.DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE;
+import static tools.jackson.databind.cfg.DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS;
 import static org.springframework.beans.factory.config.BeanDefinition.ROLE_INFRASTRUCTURE;
 
 /**
@@ -71,15 +70,14 @@ import static org.springframework.beans.factory.config.BeanDefinition.ROLE_INFRA
 public class SpringSwingCoreAutoConfiguration {
 
     @Bean
+    @Primary
     @ConditionalOnMissingBean
-    public ObjectMapper objectMapper() {
+    public JsonMapper objectMapper() {
         return JsonMapper
-            .builder()
-            .disable(REQUIRE_HANDLERS_FOR_JAVA8_TIMES)
+            .builderWithJackson2Defaults()
             .disable(ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
             .disable(WRITE_DATES_AS_TIMESTAMPS)
-            .build()
-            .registerModule(new JavaTimeModule());
+            .build();
     }
 
     @Bean

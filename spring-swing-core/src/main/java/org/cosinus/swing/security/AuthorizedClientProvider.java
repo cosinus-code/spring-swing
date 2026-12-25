@@ -17,7 +17,7 @@
 
 package org.cosinus.swing.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.cosinus.swing.convert.JsonFileConverter;

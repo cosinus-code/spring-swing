@@ -17,7 +17,7 @@
 
 package org.cosinus.swing.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.cosinus.swing.resource.FilesystemResourceResolver;
 import org.cosinus.swing.security.properties.SwingOAuth2ClientProperties;
 

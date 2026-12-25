@@ -17,7 +17,8 @@
 
 package org.cosinus.swing.xml;
 
-import com.fasterxml.jackson.dataformat.xml.XmlMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.dataformat.xml.XmlMapper;
 
 import java.io.File;
 import java.io.IOException;
@@ -28,14 +29,14 @@ public class XmlHandler {
     private final XmlMapper xmlMapper;
 
     public XmlHandler() {
-        xmlMapper = new XmlMapper();
+        xmlMapper = XmlMapper.builderWithJackson2Defaults().build();
     }
 
     public <T> T readXmlFile(final File xmlFile, final Class<T> modelClass) {
         try {
             return xmlMapper.readValue(xmlFile, modelClass);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        } catch (JacksonException e) {
+            throw new UncheckedIOException(new IOException(e));
         }
     }
 

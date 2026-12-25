@@ -16,7 +16,8 @@
  */
 package org.cosinus.swing.file.linux;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
@@ -232,7 +233,7 @@ public class LinuxFileSystem implements FileSystem {
     private BlockDevices getBlockDevices(String input) {
         try {
             return objectMapper.readValue(input.getBytes(UTF_8), BlockDevices.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             //noinspection SpellCheckingInspection
             throw new JsonConvertException(format("Failed to map the lsblk output: %s", input), e);
         }

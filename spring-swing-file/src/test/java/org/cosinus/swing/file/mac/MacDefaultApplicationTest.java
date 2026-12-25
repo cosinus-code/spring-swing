@@ -16,7 +16,7 @@
  */
 package org.cosinus.swing.file.mac;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.cosinus.swing.file.api.Application;
 import org.cosinus.swing.file.api.FileCompatibleApplications;
 import org.junit.Before;

@@ -17,7 +17,7 @@
 
 package org.cosinus.swing.preference;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.cosinus.swing.convert.JsonFileConverter;
 import org.cosinus.swing.error.JsonConvertException;
 import org.cosinus.swing.error.SpringSwingException;

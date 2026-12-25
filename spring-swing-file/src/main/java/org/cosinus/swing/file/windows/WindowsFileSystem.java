@@ -16,7 +16,8 @@
  */
 package org.cosinus.swing.file.windows;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.jna.Native;
 import com.sun.jna.platform.FileUtils;
 import com.sun.jna.platform.win32.BaseTSD.DWORD_PTR;
@@ -498,7 +499,7 @@ public class WindowsFileSystem implements FileSystem {
     WindowsShare[] parseShares(final String output) {
         try {
             return objectMapper.readValue(output, WindowsShare[].class);
-        } catch (IOException ex) {
+        } catch (JacksonException ex) {
             throw new JsonConvertException(format("Failed to map the shares output: %s", output), ex);
         }
     }

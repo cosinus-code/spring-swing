@@ -16,8 +16,9 @@
  */
 package org.cosinus.swing.file.mac;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.jna.platform.FileUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -467,7 +468,7 @@ public class MacFileSystem implements FileSystem {
         }
         try {
             return findShares(objectMapper.readTree(output), null).toList();
-        } catch (IOException ex) {
+        } catch (JacksonException ex) {
             throw new JsonConvertException(format("Failed to map the share points output: %s", output), ex);
         }
     }
@@ -481,11 +482,11 @@ public class MacFileSystem implements FileSystem {
         }
 
         return findField(node, JSON_PATH)
-            .filter(JsonNode::isTextual)
-            .map(JsonNode::asText)
+            .filter(JsonNode::isString)
+            .map(JsonNode::asString)
             .map(s -> findField(node, JSON_NAME)
-                .filter(JsonNode::isTextual)
-                .map(JsonNode::asText)
+                .filter(JsonNode::isString)
+                .map(JsonNode::asString)
                 .or(() -> ofNullable(key))
                 .filter(StringUtils::isNotBlank)
                 .map(name -> toShare(node, name, s))
@@ -527,9 +528,9 @@ public class MacFileSystem implements FileSystem {
             return value.asBoolean();
         }
         if (value.isNumber()) {
-            return value.asInt() == 1;
+            return value.asInt(0) == 1;
         }
-        return value.isTextual() && JSON_TRUE_TEXTS.contains(value.asText().trim().toLowerCase(Locale.ROOT));
+        return value.isString() && JSON_TRUE_TEXTS.contains(value.asString().trim().toLowerCase(Locale.ROOT));
     }
 
     /**
